@@ -213,6 +213,21 @@ html,body{height:100%;overflow:hidden}
 .fullmap{border:0}
 .cities button{white-space:nowrap}
 @media (max-width:760px){.cities button{font-size:12.5px;padding:6px 10px}}
+/* cartes QGIS : vignettes + visionneuse */
+.thumbs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.thumbs.one{grid-template-columns:1fr}
+.thumb{display:block;padding:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;cursor:pointer;text-align:left;font:inherit;color:var(--ink)}
+.thumb img{display:block;width:100%;aspect-ratio:3507/2480;object-fit:cover}
+.thumb span{display:block;padding:5px 8px;font-size:12px;font-weight:600}
+.thumb:hover,.thumb:focus-visible{border-color:var(--accent);outline:none}
+#viewer{position:fixed;inset:0;z-index:2000;background:rgba(15,21,19,.92);display:flex;flex-direction:column}
+#viewer[hidden]{display:none}
+.vbar{display:flex;align-items:center;gap:16px;padding:10px 16px;color:#fff;font-size:14px}
+.vbar #vtitle{flex:1;font-weight:600}
+.vbar a{color:#cfe9df}
+.vbar button{font:inherit;font-size:18px;line-height:1;background:none;border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:999px;width:34px;height:34px;cursor:pointer}
+.vimg{flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;padding:0 12px 12px}
+.vimg img{max-width:100%;max-height:100%;background:#fff;border-radius:4px}
 </style>
 </head>
 <body>
@@ -251,12 +266,25 @@ html,body{height:100%;overflow:hidden}
         <button type="button" data-b="ortho" aria-pressed="false">Aérien</button>
       </div>
     </div>
+    <div class="block" id="qgisBlock" hidden>
+      <div class="label">Carte imprimée (QGIS)</div>
+      <div class="thumbs" id="thumbs"></div>
+    </div>
     <div class="block" style="padding-bottom:4px"><div class="label" id="listTitle">Top 10 des sites prioritaires</div></div>
     <ul class="list" id="list"></ul>
   </div>
   <p class="src">Score = Source × Transfert × Cibles (1 à 27). Sources : Géorisques, BRGM, IGN, © OpenStreetMap, INSEE · Mohamed ABA, 2026</p>
 </aside>
 <div id="map" role="region" aria-label="Carte"></div>
+<div id="viewer" hidden role="dialog" aria-modal="true" aria-label="Carte imprimée">
+  <div class="vbar">
+    <span id="vtitle"></span>
+    <a id="vopen" href="#" target="_blank" rel="noopener">Ouvrir en grand ↗</a>
+    <a id="vpdf" href="#" target="_blank" rel="noopener">PDF ↓</a>
+    <button type="button" id="vclose" aria-label="Fermer">✕</button>
+  </div>
+  <div class="vimg"><img id="vimg" alt=""></div>
+</div>
 </div>
 </section>
 
@@ -284,6 +312,12 @@ html,body{height:100%;overflow:hidden}
               ["Sites CASIAS localisés", "84,4 %"],
               ["Transfert T = 3 (sous-sol perméable ou eau proche)", "82,3 %"],
               ["Cibles C = 3 (établissement sensible ou logements denses)", "67,4 %"]] }
+  };
+
+  // Cartes exportées de QGIS (dossier cartes/ du dépôt)
+  var CARTES_QGIS = {
+    metz: { src: "cartes/carte-ssp-metz.jpg", pdf: "cartes/carte-ssp-metz.pdf", titre: "Metz Métropole" },
+    nancy: { src: "cartes/carte-ssp-nancy.jpg", pdf: "cartes/carte-ssp-nancy.pdf", titre: "Grand Nancy" }
   };
 
   var fr = function (x, d) { return x.toLocaleString("fr-FR", { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); };
@@ -437,6 +471,7 @@ html,body{height:100%;overflow:hidden}
 
     q.value = "";
     renderList();
+    vignettes();
 
     if (bounds) map.fitBounds(bounds, { padding: [20, 20] });
     else map.setView(mode === "tout" ? [48.9, 6.18] : VILLES[mode].centre, mode === "tout" ? 9 : 11);
@@ -519,6 +554,36 @@ html,body{height:100%;overflow:hidden}
     });
   }
   q.addEventListener("input", renderList);
+
+  // ---- cartes QGIS : vignettes dans le panneau, visionneuse plein écran
+  var viewer = document.getElementById("viewer"), vimg = document.getElementById("vimg");
+  function vignettes() {
+    var box = document.getElementById("thumbs"), bloc = document.getElementById("qgisBlock");
+    var ks = (S.mode === "tout" ? ["metz", "nancy"] : [S.mode]);
+    bloc.hidden = true; box.innerHTML = ""; box.className = "thumbs" + (ks.length === 1 ? " one" : "");
+    ks.forEach(function (k) {
+      var c = CARTES_QGIS[k], b = document.createElement("button");
+      b.type = "button"; b.className = "thumb";
+      b.innerHTML = "<img alt='Carte QGIS " + esc(c.titre) + "'><span>" + esc(c.titre) + "</span>";
+      var im = b.querySelector("img");
+      im.onload = function () { bloc.hidden = false; };
+      im.onerror = function () { b.remove(); };      // image absente : pas de vignette
+      im.src = c.src;
+      b.addEventListener("click", function () { ouvrir(c); });
+      box.appendChild(b);
+    });
+  }
+  function ouvrir(c) {
+    vimg.src = c.src; vimg.alt = "Carte QGIS des sites potentiellement pollués, " + c.titre;
+    document.getElementById("vtitle").textContent = "Carte imprimée · " + c.titre;
+    document.getElementById("vopen").href = c.src;
+    document.getElementById("vpdf").href = c.pdf;
+    viewer.hidden = false; document.getElementById("vclose").focus();
+  }
+  function fermer() { viewer.hidden = true; vimg.src = ""; }
+  document.getElementById("vclose").addEventListener("click", fermer);
+  viewer.addEventListener("click", function (e) { if (e.target === viewer || e.target.classList.contains("vimg")) fermer(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !viewer.hidden) fermer(); });
 
   // ---- fonds de carte
   document.getElementById("bases").addEventListener("click", function (e) {
