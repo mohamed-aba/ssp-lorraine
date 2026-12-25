@@ -209,17 +209,24 @@ header.top h1{font-family:"Archivo",system-ui,sans-serif;font-stretch:75%;font-w
 .stackleg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
 .src{margin:0;padding:10px 20px 12px;font-size:11.5px;line-height:1.4;color:var(--muted);border-top:1px solid var(--line)}
 @media (max-width:760px){#panel.min .src{display:none}}
-html,body{height:100%;overflow:hidden}
 .fullmap{border:0}
 .cities button{white-space:nowrap}
 @media (max-width:760px){.cities button{font-size:12.5px;padding:6px 10px}}
-/* cartes QGIS : vignettes + visionneuse */
-.thumbs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.thumbs.one{grid-template-columns:1fr}
-.thumb{display:block;padding:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;cursor:pointer;text-align:left;font:inherit;color:var(--ink)}
-.thumb img{display:block;width:100%;aspect-ratio:3507/2480;object-fit:cover}
-.thumb span{display:block;padding:5px 8px;font-size:12px;font-weight:600}
-.thumb:hover,.thumb:focus-visible{border-color:var(--accent);outline:none}
+/* page d'ouverture : les 2 cartes imprimées, puis la carte interactive */
+header.top{position:static;padding:18px 20px}
+h2{font-stretch:normal;font-weight:700;font-size:20px;line-height:1.2}
+.imprimees{padding:20px 20px 28px;border:0}
+.paire{display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:1500px;margin:12px auto 0}
+.imprimees h2{max-width:1500px;margin:0 auto}
+.paire figure{margin:0}
+.paire .voir{display:block;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;cursor:zoom-in}
+.paire .voir:hover,.paire .voir:focus-visible{border-color:var(--accent);outline:2px solid var(--accent)}
+.paire img{width:100%;height:auto;border:0;border-radius:0}
+.paire figcaption{display:flex;justify-content:space-between;gap:12px;font-size:15px}
+.paire figcaption b{color:var(--ink)}
+@media (max-width:760px){.paire{grid-template-columns:1fr}.imprimees{padding-inline:20px}}
+.cartebar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:12px 20px;background:var(--surface);border-block:1px solid var(--line)}
+/* visionneuse plein écran */
 #viewer{position:fixed;inset:0;z-index:2000;background:rgba(15,21,19,.92);display:flex;flex-direction:column}
 #viewer[hidden]{display:none}
 .vbar{display:flex;align-items:center;gap:16px;padding:10px 16px;color:#fff;font-size:14px}
@@ -234,14 +241,34 @@ html,body{height:100%;overflow:hidden}
 
 <header class="top">
   <h1>Sites et sols pollués <span>en Lorraine</span></h1>
+  <span class="sub">2 métropoles · méthode S × T × C · Mohamed ABA</span>
+</header>
+
+<!-- 1. les deux cartes imprimées (QGIS) -->
+<section id="cartes" class="imprimees">
+  <h2>Cartes imprimées</h2>
+  <div class="paire">
+    <figure>
+      <a class="voir" data-c="metz" href="cartes/carte-ssp-metz.jpg"><img src="cartes/carte-ssp-metz.jpg" width="1800" height="1273" alt="Carte des sites potentiellement pollués de Metz Métropole, par priorité"></a>
+      <figcaption><b>Metz Métropole</b><a href="cartes/carte-ssp-metz.pdf" target="_blank" rel="noopener">PDF ↓</a></figcaption>
+    </figure>
+    <figure>
+      <a class="voir" data-c="nancy" href="cartes/carte-ssp-nancy.jpg"><img src="cartes/carte-ssp-nancy.jpg" width="1800" height="1273" alt="Carte des sites potentiellement pollués du Grand Nancy, par priorité"></a>
+      <figcaption><b>Grand Nancy</b><a href="cartes/carte-ssp-nancy.pdf" target="_blank" rel="noopener">PDF ↓</a></figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- 2. la carte interactive -->
+<section id="carte" class="fullmap">
+<div class="cartebar">
+  <h2>Carte interactive</h2>
   <div class="cities" role="tablist" aria-label="Métropole">
     <button type="button" role="tab" data-c="tout" aria-selected="true">Les deux</button>
     <button type="button" role="tab" data-c="metz" aria-selected="false">Metz Métropole</button>
     <button type="button" role="tab" data-c="nancy" aria-selected="false">Grand Nancy</button>
   </div>
-  <span class="sub">2 métropoles · méthode S × T × C · Mohamed ABA</span>
-</header>
-<section id="carte" class="fullmap">
+</div>
 <div class="mapwrap">
 <aside id="panel" aria-label="Panneau de la carte">
   <div class="head">
@@ -265,10 +292,6 @@ html,body{height:100%;overflow:hidden}
         <button type="button" data-b="plan" aria-pressed="false">Plan IGN</button>
         <button type="button" data-b="ortho" aria-pressed="false">Aérien</button>
       </div>
-    </div>
-    <div class="block" id="qgisBlock" hidden>
-      <div class="label">Carte imprimée (QGIS)</div>
-      <div class="thumbs" id="thumbs"></div>
     </div>
     <div class="block" style="padding-bottom:4px"><div class="label" id="listTitle">Top 10 des sites prioritaires</div></div>
     <ul class="list" id="list"></ul>
@@ -331,7 +354,10 @@ html,body{height:100%;overflow:hidden}
   var COM = function (p) { return p.nom_commune || "Commune non renseignée"; };
   var norm = function (s) { return String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); };
 
-  var map = L.map("map", { zoomControl: false, preferCanvas: true });
+  var map = L.map("map", { zoomControl: false, preferCanvas: true, scrollWheelZoom: false });
+  // la molette fait défiler la page ; elle zoome seulement après un clic sur la carte
+  map.on("focus", function () { map.scrollWheelZoom.enable(); });
+  map.on("blur", function () { map.scrollWheelZoom.disable(); });
   L.control.zoom({ position: "topright" }).addTo(map);
   L.control.scale({ imperial: false, position: "bottomright" }).addTo(map);
   var ign = function (layer, fmt) {
@@ -471,7 +497,6 @@ html,body{height:100%;overflow:hidden}
 
     q.value = "";
     renderList();
-    vignettes();
 
     if (bounds) map.fitBounds(bounds, { padding: [20, 20] });
     else map.setView(mode === "tout" ? [48.9, 6.18] : VILLES[mode].centre, mode === "tout" ? 9 : 11);
@@ -555,24 +580,14 @@ html,body{height:100%;overflow:hidden}
   }
   q.addEventListener("input", renderList);
 
-  // ---- cartes QGIS : vignettes dans le panneau, visionneuse plein écran
-  var viewer = document.getElementById("viewer"), vimg = document.getElementById("vimg");
-  function vignettes() {
-    var box = document.getElementById("thumbs"), bloc = document.getElementById("qgisBlock");
-    var ks = (S.mode === "tout" ? ["metz", "nancy"] : [S.mode]);
-    bloc.hidden = true; box.innerHTML = ""; box.className = "thumbs" + (ks.length === 1 ? " one" : "");
-    ks.forEach(function (k) {
-      var c = CARTES_QGIS[k], b = document.createElement("button");
-      b.type = "button"; b.className = "thumb";
-      b.innerHTML = "<img alt='Carte QGIS " + esc(c.titre) + "'><span>" + esc(c.titre) + "</span>";
-      var im = b.querySelector("img");
-      im.onload = function () { bloc.hidden = false; };
-      im.onerror = function () { b.remove(); };      // image absente : pas de vignette
-      im.src = c.src;
-      b.addEventListener("click", function () { ouvrir(c); });
-      box.appendChild(b);
+  // ---- cartes imprimées : un clic ouvre la visionneuse plein écran
+  var viewer = document.getElementById("viewer"), vimg = document.getElementById("vimg"), origine = null;
+  document.querySelectorAll(".voir").forEach(function (a) {
+    a.addEventListener("click", function (e) {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;   // nouvel onglet : comportement normal du lien
+      e.preventDefault(); origine = a; ouvrir(CARTES_QGIS[a.dataset.c]);
     });
-  }
+  });
   function ouvrir(c) {
     vimg.src = c.src; vimg.alt = "Carte QGIS des sites potentiellement pollués, " + c.titre;
     document.getElementById("vtitle").textContent = "Carte imprimée · " + c.titre;
@@ -580,7 +595,7 @@ html,body{height:100%;overflow:hidden}
     document.getElementById("vpdf").href = c.pdf;
     viewer.hidden = false; document.getElementById("vclose").focus();
   }
-  function fermer() { viewer.hidden = true; vimg.src = ""; }
+  function fermer() { viewer.hidden = true; vimg.removeAttribute("src"); if (origine) origine.focus(); }
   document.getElementById("vclose").addEventListener("click", fermer);
   viewer.addEventListener("click", function (e) { if (e.target === viewer || e.target.classList.contains("vimg")) fermer(); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !viewer.hidden) fermer(); });
@@ -602,9 +617,9 @@ html,body{height:100%;overflow:hidden}
   }
   tg.addEventListener("click", function () { setPanel(panel.classList.contains("min")); });
 
-  // ---- hauteur réelle du bandeau (il peut passer sur 2 lignes)
+  // ---- hauteur réelle de la barre de la carte (elle peut passer sur 2 lignes)
   function hauteurBandeau() {
-    document.documentElement.style.setProperty("--hh", document.querySelector("header.top").offsetHeight + "px");
+    document.documentElement.style.setProperty("--hh", document.querySelector(".cartebar").offsetHeight + "px");
     map.invalidateSize();
   }
   window.addEventListener("resize", hauteurBandeau);
@@ -622,7 +637,9 @@ html,body{height:100%;overflow:hidden}
   document.querySelector(".cities").addEventListener("click", function (e) {
     var b = e.target.closest("button"); if (b && (!S || b.dataset.c !== S.mode)) afficher(b.dataset.c);
   });
-  afficher(location.hash === "#nancy" ? "nancy" : location.hash === "#metz" ? "metz" : "tout");
+  var direct = { "#metz": "metz", "#nancy": "nancy" }[location.hash];
+  afficher(direct || "tout");
+  if (direct) document.getElementById("carte").scrollIntoView({ behavior: "instant" });   // lien direct vers une métropole
 })();
 </script>
 <!-- compteur de visites GoatCounter -->
